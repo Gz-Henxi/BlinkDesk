@@ -380,7 +380,7 @@ bool D3D11Renderer::InitOverlay() {
   if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                                  reinterpret_cast<IUnknown**>(dw_factory_.GetAddressOf()))))
     return false;
-  // 风格 A「深色电竞」（用户选定）：深色半透明底 + 青色强调
+  // 深色电竞风格：深色半透明底 + 青色强调
   if (FAILED(dw_factory_->CreateTextFormat(L"Microsoft YaHei UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                                            DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 13.0f, L"zh-cn",
                                            &text_format_)))

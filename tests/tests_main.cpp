@@ -493,7 +493,7 @@ static void TestAudioCodec() {
 }
 
 
-// ---- 文件传输（D53～D56）----
+// ---- 文件传输 ----
 static void TestFileList() {
   CHECK(SafeRelativePath(L"a.txt"));
   CHECK(SafeRelativePath(L"文件夹\\子 文件夹\\b.tar.gz"));

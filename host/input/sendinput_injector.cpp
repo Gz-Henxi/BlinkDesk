@@ -196,7 +196,7 @@ void SendInputInjector::OnMoveBlocked() {
   // 更正：根因是权限——虚拟机画面属于 vmware-vmx.exe（SYSTEM，0x4000），比被控端高，Windows（UIPI）丢掉了模拟输入；
   // 市面远程软件都以系统服务运行。被控端以系统服务（SYSTEM）运行时 VMware 能正常操作，这里不再干预
   if (SelfElevated()) {
-    // 用户：点进虚拟机后，鼠标移回本机桌面什么都点不了、滚轮也不动，按 Ctrl+Alt+F
+    // 现象：点进虚拟机后，鼠标移回本机桌面什么都点不了、滚轮也不动，按 Ctrl+Alt+F
     // 缩小窗口（Ctrl+Alt 顺带传了过来，正好是 VMware 的「放开鼠标」键）才出来。VMware 抓住鼠标后用钩子吞掉所有鼠标输入，
     // 远程发来的也一样。所以：目标点已经在虚拟机画面外面、光标却还卡着 → 替用户按一下 Ctrl+Alt，再把光标放过去。
     // 目标还在虚拟机画面里就不动（没装 VMware Tools 的虚拟机本来就会把光标拉回去，那是正常操作）

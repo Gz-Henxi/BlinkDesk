@@ -1,4 +1,4 @@
-name: build
+name: 编译
 
 on:
   push:

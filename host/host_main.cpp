@@ -599,7 +599,17 @@ void CaptureLoop(UdpSocket* sock, VideoSender* sender) {
                      g.target_kbps.load()};
       enc = CreateEncoder(opt.encoder, cap->device(), cap->context(), cap->adapter(), p);
       if (!enc) {
-        log::Error("没有可用的编码器");
+        // 常见：没有 NVIDIA 显卡、程序文件夹里又没放 OpenH264。告诉控制端（不然那边只看到黑屏），每 3 秒说一次
+        static uint64_t last_err_us = 0;
+        static uint32_t err_seq = 1;
+        const uint64_t t = NowUs();
+        if (t - last_err_us > 3'000'000) {
+          last_err_us = t;
+          log::Error("没有可用的编码器（没有 NVIDIA 显卡时要把 openh264-2.4.1-win64.dll 放进程序文件夹）");
+          PacketWriter pw(wire::MsgType::Error, err_seq++, t);
+          pw.Put(wire::ErrorMsg{wire::ErrorCode::EncoderFailed});
+          SendSealed(sock, pw.data(), pw.size());
+        }
         Sleep(1000);
         continue;
       }
@@ -1146,7 +1156,7 @@ void RecvLoop(UdpSocket* sock, VideoSender* sender, SendInputInjector* injector)
                   c.rel_moves, c.buttons, c.wheels, c.failed, g_in_dups);
       g_in_dups = 0;
       last_input_log = now;
-      // 诊断：左键连着两次检查都是按下的 → 记下谁抓着鼠标、光标锁在哪（用户：传文件时别的屏点不动）
+      // 诊断：左键连着两次检查都是按下的 → 记下谁抓着鼠标、光标锁在哪（查「传文件时别的屏点不动」用）
       static bool left_was_down = false;
       static int stuck_logs = 0;
       const bool left_down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
@@ -1178,7 +1188,7 @@ void RecvLoop(UdpSocket* sock, VideoSender* sender, SendInputInjector* injector)
       if (injector->vm_grab_hint() && !vm_fg) injector->ClearVmGrabHint();
       const bool raw = CursorCaptured(injector->target()) || vm_fg;
       // 诊断：VMware 在前台时记下它对光标做了什么（隐藏？锁住？），状态变了才记，最多 60 条。
-      // 用户：新建的虚拟机里远程鼠标乱跑、方向不对，下一轮靠这几行确认是不是没装 VMware Tools
+      // 虚拟机里远程鼠标乱跑、方向不对时，靠这几行日志确认是不是没装 VMware Tools
       {
         static int vm_state = -1, vm_logs = 0;
         int st = -1;
@@ -1211,8 +1221,8 @@ void RecvLoop(UdpSocket* sock, VideoSender* sender, SendInputInjector* injector)
                   captured ? "游戏模式：控制端改发相对位移" : "桌面模式：绝对坐标");
       }
       // 游戏模式下把光标锁在本屏：有的游戏只隐藏光标、不锁光标，靠原始输入读鼠标。远程发来的相对位移会让
-      // 真实光标一路漂到屏幕外（另一块屏），这时一点鼠标就点到了游戏外面的东西（用户：游戏模式下
-      // 左右甩鼠标会飞出屏幕、操作到屏幕外）。本机玩时游戏全屏占着这块屏，所以这里锁到本屏
+      // 真实光标一路漂到屏幕外（另一块屏），这时一点鼠标就点到了游戏外面的东西
+      //（左右甩鼠标会飞出屏幕）。本机玩时游戏全屏占着这块屏，所以这里锁到本屏
       {
         RECT clip{};
         const bool have_clip = GetClipCursor(&clip) != FALSE;
@@ -1250,7 +1260,7 @@ void RecvLoop(UdpSocket* sock, VideoSender* sender, SendInputInjector* injector)
       }
     }
     // 光标形状：约 20 ms 查一次，变了马上发、平时每秒补发一次。控制端据此显示双向箭头、I 字形等
-    // （用户：窗口边缘缩放不了——看不见缩放光标，找不到那条几像素宽的边）
+    // （不然窗口边缘缩放不了：看不见缩放光标，找不到那条几像素宽的边）
     if (now - last_shape_check >= 20'000) {
       last_shape_check = now;
       const wire::CursorKind k = CurrentCursorKind();
@@ -1369,7 +1379,7 @@ void RecvLoop(UdpSocket* sock, VideoSender* sender, SendInputInjector* injector)
     const uint8_t* body = pkt + sizeof(wire::Header);
     size_t blen = plen - sizeof(wire::Header);
 
-    // 明文只接受查找和 Hello；默认只理局域网 / 本机 / 组网工具网段里的地址
+    // 明文只接受查找和 Hello；设了 only_local=1 时只理局域网 / 本机 / 组网工具网段里的地址
     if (!is_peer && g_only_local && (g_test_all_public || !SameNetwork(from.addr.sin_addr.s_addr))) {
       if (h->type == wire::MsgType::Hello) {
         if (now - last_public_log > 10'000'000) {
@@ -1534,7 +1544,7 @@ void RecvLoop(UdpSocket* sock, VideoSender* sender, SendInputInjector* injector)
           const bool p = reinterpret_cast<const wire::VideoPauseMsg*>(body)->paused != 0;
           if (p != g.paused.exchange(p)) {
             log::Conn("控制端{}这一路画面", p ? "切到别的屏，暂停" : "切回来，恢复");
-            // 用户「点了两下，另一块屏点不了」。日志：屏 2 的进程切走后全局左键一直按着，
+            // 现象：「点了两下，另一块屏点不了」。原因：屏 2 的进程切走后全局左键一直按着，
             // 屏 1 的点击全成了拖动。鼠标按钮状态整台电脑只有一份，切走的这一路按着的键 / 按钮一律松开
             if (p && (injector->held_buttons() || injector->held_keys())) {
               log::Conn("这一路切走时还按着 {} 个鼠标按钮、{} 个键：全部松开", injector->held_buttons(), injector->held_keys());
@@ -1755,7 +1765,7 @@ int wmain(int argc, wchar_t** argv) {
     g_only_local = GetPrivateProfileIntW(L"security", L"only_local", 0, (auth::ConfigDir() + L"\\host.ini").c_str()) != 0;
     wchar_t tv[8]{};
     g_test_all_public = GetEnvironmentVariableW(L"RC_TEST_ALL_PUBLIC", tv, 8) > 0 && tv[0] == L'1';
-    log::Info("来连的地址：{}{}", g_only_local ? "只接受局域网 / 本机 / 组网工具里的（host.ini only_local=1）" : "不限（靠密码和输错锁定，D73）",
+    log::Info("来连的地址：{}{}", g_only_local ? "只接受局域网 / 本机 / 组网工具里的（host.ini only_local=1）" : "不限（靠密码和输错锁定）",
               g_test_all_public ? "；自测：所有来源当外网地址" : "");
     for (const auto& n : net::LocalNets()) {  // 开机记一下本机有哪些网卡，查「别的组网工具连不上」用
       const uint8_t* b = reinterpret_cast<const uint8_t*>(&n.addr_be);
@@ -1785,7 +1795,7 @@ int wmain(int argc, wchar_t** argv) {
   }
   if (opt.list) return 0;
 
-  // 虚拟屏驱动默认装好（用户：不要让用户另外装驱动）：主进程有管理员权限时，后台检查一次，
+  // 虚拟屏驱动默认装好（不用另外装驱动）：主进程有管理员权限时，后台检查一次，
   // 没装就下载官方安装包、校验签名、静默安装。不影响画面和连接；点「+」时也会再确认一次
   if (!g_is_child && opt.virtual_modes.empty()) {
     std::thread([] {
@@ -1796,7 +1806,7 @@ int wmain(int argc, wchar_t** argv) {
 
   // 要串流的屏：默认所有物理屏；--virtual 时物理屏照常在前，新建的虚拟屏接在后面。
   // 内部版本 35 前 --virtual 是「只串流虚拟屏」，内部版本 34 自动装上驱动后，开着「使用虚拟屏」的人连上来就只剩虚拟屏、
-  // 找不到自己的屏幕了（用户反馈）
+  // 找不到自己的屏幕了
   std::vector<int> streams;
   if (!opt.virtual_modes.empty()) {
     std::vector<std::wstring> names;
@@ -1917,7 +1927,7 @@ int wmain(int argc, wchar_t** argv) {
     g_clip->SetActive(false);  // 控制端连上（并且要剪贴板）才开始收发
   }
 
-  // 内部版本 41（D53～D56）：文件传输。每个进程都有：拖放由落点那块屏的进程收；复制粘贴只走主进程（剪贴板在主进程）
+  // 内部版本 41：文件传输。每个进程都有：拖放由落点那块屏的进程收；复制粘贴只走主进程（剪贴板在主进程）
   g_files = std::make_unique<FileService>(
       [&sock](wire::MsgType t, const std::vector<uint8_t>& body) {
         static std::atomic<uint32_t> fseq{1};

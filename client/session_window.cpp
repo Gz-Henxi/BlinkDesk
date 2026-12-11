@@ -87,7 +87,7 @@ HCURSOR HostShapeCursor() {
 
 // 本窗口加的光标锁定。ClipCursor 是全系统共用的：分屏时另一个窗口（另一个进程）不在游戏模式，
 // 以前它一收到状态就 ClipCursor(nullptr)，把这边的锁定解掉了，本机光标随即跑到另一块屏上
-// （用户：游戏模式下左右甩鼠标会飞出屏幕、点到外面的东西）。现在只解自己加的锁
+// （游戏模式下左右甩鼠标会飞出屏幕、点到外面的东西）。所以只解自己加的锁
 bool g_clip_owned = false;
 RECT g_clip_rect{};
 
@@ -163,7 +163,7 @@ void SendMove(int x, int y) {
 // 每个分屏窗口把「我这一路是被控端虚拟桌面上的哪块」和「我的画面在本机桌面上的位置」挂在窗口属性上。
 // 按住拖动时鼠标被锁在当前窗口（SetCapture），光标跑到别的分屏窗口上时，按那个窗口的映射换算成
 // 被控端虚拟桌面坐标发出去 —— 操作逻辑跟着本机的屏幕布局走，不用迁就被控端的上下/左右排列
-// （用户：控制端左右屏、被控端上下屏，左屏往右拖只会撞墙）
+// （例如控制端左右屏、被控端上下屏时，左屏往右拖只会撞墙）
 constexpr wchar_t kWndClass[] = L"RcSessionWindow";
 const wchar_t* const kPropNames[8] = {L"rc.sl", L"rc.st", L"rc.sr", L"rc.sb", L"rc.vl", L"rc.vt", L"rc.vr", L"rc.vb"};
 RECT g_host_screen{};  // 本窗口这一路在被控端虚拟桌面上的位置（来自 HelloAck；旧被控端为空）
@@ -222,7 +222,7 @@ void SendDragMove(HWND h, int cx, int cy) {
     }
   }
   // 在自己画面里（或两个窗口之间的缝隙）：离屏幕边缘留几个像素，被控端光标碰不到边，
-  // Windows 就不会在松手时把窗口贴边分屏（用户反馈：跨屏拖窗口松手会变成左半屏/右半屏）
+  // Windows 就不会在松手时把窗口贴边分屏（不然跨屏拖窗口松手会变成左半屏 / 右半屏）
   wire::InputMsg m{};
   if (!MapToVideo(cx, cy, &m.x, &m.y)) return;
   const LONG hw = g_host_screen.right > g_host_screen.left ? g_host_screen.right - g_host_screen.left : 1920;
@@ -249,7 +249,7 @@ void SendButton(wire::MouseBtn b, bool down) {
 void FitToVideo(HWND h, int vw, int vh) {
   if (vw <= 0 || vh <= 0) return;
   if (!IsWindowVisible(h) || g_placed_by_tab) return;  // 没选中的标签不动；从别的标签接过来的保持原位置大小
-  // 只在第一次连上时调一次。以前断线重连也会把窗口改回 1:1、居中，看起来像窗口突然缩小 / 跳走（用户）
+  // 只在第一次连上时调一次。以前断线重连也会把窗口改回 1:1、居中，看起来像窗口突然缩小 / 跳走
   static bool fitted = false;
   if (fitted) return;
   fitted = true;
@@ -677,7 +677,7 @@ void UpdatePan(HWND h, POINT pt) {
 // ---- 标签页----
 // 点标签 = 把位置、大小、全屏状态、画面方式交给那块屏的窗口（WM_COPYDATA）。
 // 接手的窗口先在后台按原位置大小摆好、恢复这一路，等第一帧新画面画好了才露面，
-// 露面后交出去的窗口再藏起来（以前是先藏后显示，还带系统的缩小 / 放大动画，看起来像窗口关了又开 —— 用户反馈）
+// 露面后交出去的窗口再藏起来（以前是先藏后显示，还带系统的缩小 / 放大动画，看起来像窗口关了又开）
 constexpr ULONG_PTR kCopyTabHandoff = 0x52435442;  // 'RCTB'
 constexpr ULONG_PTR kCopyTearOff = 0x5243544F;     // 'RCTO'
 struct TabHandoff {
@@ -965,7 +965,7 @@ void TabDragEnd(HWND h) {
 }
 
 // ---- 关掉一块屏----
-// 用户：窗口里的屏没法直接关，只能拖出来再点 ×。现在每个标签上有 ×，Ctrl+Alt+W 关正在看的那块。
+// 每个标签上有 ×，Ctrl+Alt+W 关正在看的那块（不用先拖出来再点窗口的 ×）。
 // 第 1 块屏的进程管着其它屏的进程（作业对象，它退出其它屏全停），所以它只藏起来、暂停、去掉标签；
 // 其它屏直接退出进程（「+」加的虚拟屏，被控端随之删掉）。全部关完 = 断开
 void CloseSelf(HWND h) {
@@ -1025,7 +1025,7 @@ void RequestAddScreen(HWND h) {
     log::Warn("「+」：第 1 块屏的窗口不在，没法加");
     return;
   }
-  // 用户：关掉原生屏以后加不回来，「+」只能加虚拟屏。
+  // 「+」菜单：关掉的实体屏能加回来，也能新加虚拟屏。
   // 实体屏按被控端发来的屏幕表（第 1 块屏窗口的属性 rc.phys，位掩码），
   // 连上后才接上的屏、启动时漏数的屏也在里面；旧被控端没有屏幕表，按连接时的屏幕数
   uint32_t phys = PropU(main, L"rc.phys");

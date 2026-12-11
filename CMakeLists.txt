@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(blinkdesk VERSION 1.0.0 LANGUAGES C CXX)
+project(blinkdesk VERSION 1.0.1 LANGUAGES C CXX)
 
 # BlinkDesk 构建入口：RemoteControl.exe（界面）、rc-host（被控端）、rc-client（控制端）、rc-tests（单元测试）
 set(CMAKE_CXX_STANDARD 20)
@@ -78,7 +78,7 @@ target_link_libraries(rc-client PRIVATE rc_common d3d11 dxgi d3dcompiler d2d1 dw
 # ---------- 图形界面（外壳：启动 rc-host / rc-client） ----------
 add_executable(rc-app WIN32 app/app_main.cpp app/blinkdesk.rc)
 set_target_properties(rc-app PROPERTIES OUTPUT_NAME "RemoteControl")
-target_link_libraries(rc-app PRIVATE rc_common comctl32 iphlpapi shell32 ole32 mpr gdiplus dwmapi uxtheme crypt32)
+target_link_libraries(rc-app PRIVATE rc_common comctl32 iphlpapi shell32 ole32 mpr gdiplus dwmapi uxtheme crypt32 dxgi)
 
 # ---------- 单元测试（无第三方框架） ----------
 add_executable(rc-tests tests/tests_main.cpp client/transport/video_receiver.cpp host/transport/video_sender.cpp)

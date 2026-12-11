@@ -1,6 +1,6 @@
 #pragma once
 // BlinkDesk 统一弹窗：深色圆角卡片 + 半透明阴影 + 状态图标 + 渐变主按钮，替换系统 MessageBox。
-// 用户：系统弹窗「像报错」、括号里一堆说明太多。文案只写一句标题 + 一两句正文。
+// 不用系统弹窗（看起来像报错）。文案只写一句标题 + 一两句正文，不加括号说明。
 #include <windows.h>
 
 #include <string_view>

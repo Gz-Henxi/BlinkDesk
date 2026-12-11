@@ -12,7 +12,7 @@ struct Spec {
   const wchar_t* label;
   Combo def;
 };
-// 默认值沿用的 Ctrl+Alt+键（用户 要求去掉 Shift）
+// 默认值沿用的 Ctrl+Alt+键（不带 Shift，好按）
 constexpr Spec kSpecs[kCount] = {
     {L"switch", L"切到第 1～8 块屏", {kCtrl | kAlt, 0}},
     {L"fullscreen", L"全屏 / 退出全屏", {kCtrl | kAlt, 'F'}},

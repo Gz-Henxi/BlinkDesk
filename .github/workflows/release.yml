@@ -1,6 +1,6 @@
 # 推送 v 开头的标签（比如 v1.0.0）时：编译、测试、打包（不带 OpenH264），建 Release 并上传 zip。
 # 说明从 CHANGELOG.md 里对应版本的那一节取。
-name: release
+name: 发布
 
 on:
   push:

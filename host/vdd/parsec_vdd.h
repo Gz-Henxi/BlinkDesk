@@ -1,5 +1,5 @@
 // 虚拟屏：控制 Parsec 虚拟显示器驱动（Parsec VDD）。
-// 驱动由用户从 Parsec 官网安装（builds.parsec.app），我们只按公开的 IOCTL 接口增删虚拟屏。
+// 驱动由被控端第一次用时从 Parsec 官网（builds.parsec.app）下载、核对签名后安装；这里只按公开的 IOCTL 接口增删虚拟屏。
 // 接口参考 nomi-san/parsec-vdd（MIT）。驱动要求每 ≤100 ms 发一次心跳，约 1 秒收不到就拔掉所有虚拟屏，
 // 所以本类自带心跳线程；进程退出（含崩溃）后虚拟屏会自动消失。
 #pragma once

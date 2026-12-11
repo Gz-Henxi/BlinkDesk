@@ -1,8 +1,10 @@
 // 虚拟屏驱动自动安装。
-// 用户：不想让用户另外装驱动，要内置。Parsec 驱动的再分发条款没查到，所以不把安装包塞进我们的发布包，
+// 不用用户另外装驱动。Parsec 驱动的再分发条款没查到，所以不把安装包塞进我们的发布包，
 // 而是被控端（管理员 / 系统服务）第一次需要时自己从 Parsec 官方地址下载、校验数字签名、静默安装（/S）。
 // 顺序：程序目录 drivers\ 下有安装包就用（离线时用户可以手动放）→ 之前下载过的缓存 → 官网下载。
 #include "host/vdd/vdd_install.h"
+
+#include "common/version.h"
 
 #include <shlobj.h>
 #include <softpub.h>
@@ -98,8 +100,8 @@ bool SignatureValid(const std::filesystem::path& file, std::wstring* signer) {
 // 从 Parsec 官网下载到 dst（先写 .part，完整了再改名）
 bool Download(const std::filesystem::path& dst) {
   bool ok = false;
-  HINTERNET s = WinHttpOpen(L"RemoteControl/34", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
-  if (!s) s = WinHttpOpen(L"RemoteControl/34", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+  HINTERNET s = WinHttpOpen((std::wstring(L"BlinkDesk/") + rc::kVersionText).c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
+  if (!s) s = WinHttpOpen((std::wstring(L"BlinkDesk/") + rc::kVersionText).c_str(), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
   if (!s) return false;
   WinHttpSetTimeouts(s, 10000, 10000, 20000, 30000);
   HINTERNET c = WinHttpConnect(s, kHost, INTERNET_DEFAULT_HTTPS_PORT, 0);

@@ -150,7 +150,7 @@
   - 清单内容 = `FileListHdr { uint32 list_id; uint8 purpose（1 Clipboard 复制 / 2 Drop 拖进窗口）; uint8 reserved[3]; uint16 drop_x, drop_y（Drop：落点在那一路画面中的位置，0..65535）; uint32 count; uint64 total_bytes; }`（24 字节）+ count × [ `FileEntryHdr { uint64 size; uint64 mtime（FILETIME，UTC）; uint32 attrs; uint16 name_len; uint16 reserved; }`（24 字节）+ name_len 字节 UTF-8 相对路径（反斜杠分隔） ]。
   - 规则（收方检查，不合格整份丢弃）：count ≤ `kFileMaxEntries = 20000`；路径非空、≤ `kFileMaxName = 259` 个 UTF-16 字符、相对且安全（不能以反斜杠开头，每一段不能为空、不能是 `.` / `..`，不含 `<>:"/|?*` 和控制字符，不能是 CON/PRN/AUX/NUL/CONIN$/CONOUT$/COM0-9/LPT0-9，不以点或空格结尾）；文件夹 `attrs & 0x10`、size = 0、排在它里面的东西之前；不区分大小写不能重名；total_bytes = 所有文件 size 之和。
 - FileReq = 29（收方 → 源）：`FileReqMsg { uint32 list_id; uint32 file_idx; uint64 offset; uint32 length; uint32 req_id; uint32 rate_kbps; uint8 kind（0 Data / 1 Hash）; uint8 reserved[3]; }`（32 字节）。
-  - Data：offset 是 `kFileChunkPayload = 1100` 的整数倍，length ≤ `kFileMaxReq = 66000`（60 块）。源按 rate_kbps 限速发出这一段的 FileData，**严格按收到请求的顺序处理**（收方据此判断丢包，D55）。
+  - Data：offset 是 `kFileChunkPayload = 1100` 的整数倍，length ≤ `kFileMaxReq = 66000`（60 块）。源按 rate_kbps 限速发出这一段的 FileData，**严格按收到请求的顺序处理**（收方据此判断丢包）。
   - Hash：源从头读整个文件算 BLAKE2b-256，回 FileStatus HashOk。
   - req_id：收方单调递增，源在 FileData 里原样带回。
 - FileData = 30（源 → 收方）：`FileDataHdr { uint32 list_id; uint32 file_idx; uint64 offset; uint32 req_id; }`（20 字节）+ min(1100, 文件大小 − offset) 字节内容。收方只收 offset 对齐、长度正确、自己要过的块，重复的丢弃。
@@ -167,7 +167,7 @@
 - 控制端只在对方带这个能力时，给 KeyDown(1) / KeyUp(2) / MouseButton(5) / MouseWheel(6) / ReleaseAll(8) 的 InputMsg 带序号：`reserved[0..1]` = uint16 序号（小端，从 1 起递增，0 跳过），`reserved[2]` bit0 = 1。同一条消息原样发 3 遍：立即、约 10 ms 后、约 40 ms 后。
 - 被控端：带序号的，序号比这个连接上一次执行的大（`(int16)(s - last) > 0`）才执行，否则丢弃；不带序号的（鼠标移动、旧控制端）照常执行。新连接重新开始。
 - 旧被控端不带能力 → 控制端不带序号、只发一遍。
-- 内部版本 43 加：FileStatus 的 `code = Canceled(4)`（源 → 收方，整份清单）：源那边点了取消（D59）。收方按失败处理（FileFail `Canceled = 7`），删掉半截文件。源取消后对这份清单的 FileReq 一律回 Gone，旧收方据此停下。
+- 内部版本 43 加：FileStatus 的 `code = Canceled(4)`（源 → 收方，整份清单）：源那边点了取消。收方按失败处理（FileFail `Canceled = 7`），删掉半截文件。源取消后对这份清单的 FileReq 一律回 Gone，旧收方据此停下。
 
 ## 18. 错误码 Kicked（内部版本 44 起）
 - `ErrorCode::Kicked = 10`：被控端那边的人点了侧边栏上的「断开」。

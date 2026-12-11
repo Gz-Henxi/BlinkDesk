@@ -102,7 +102,7 @@ std::wstring ExplorerFolder(HWND top) {
   return visible.empty() ? first : visible;
 }
 
-// 系统服务 / 管理员方式下 IShellWindows 连不到用户的资源管理器（用户：拖到哪个文件夹都进了桌面），
+// 系统服务 / 管理员方式下 IShellWindows 连不到用户的资源管理器（表现为拖到哪个文件夹都进了桌面），
 // 改读地址栏：Breadcrumb Parent 下面的 ToolbarWindow32，文字是「地址: C:\…」。跨进程读窗口文字，高权限读低权限没有限制
 HWND FindChildByClass(HWND parent, const wchar_t* cls) {
   struct Ctx {

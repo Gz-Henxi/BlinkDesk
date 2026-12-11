@@ -16,12 +16,15 @@
 </p>
 
 <p align="center">
+  <a href="README.en.md">English</a> · <b>中文</b>
+</p>
+
+<p align="center">
   <a href="#下载">下载</a> ·
   <a href="docs/使用说明.md">使用说明</a> ·
   <a href="#从源码编译">编译</a> ·
   <a href="#安全">安全</a> ·
-  <a href="CONTRIBUTING.md">参与贡献</a> ·
-  <a href="README.en.md">English</a>
+  <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
 两台电脑在同一个局域网、或同一个组网工具（Tailscale、ZeroTier、EasyTier、Radmin VPN、蒲公英……）里就能直接连。没有账号、没有中转服务器，画面和键鼠只在两台电脑之间走。
@@ -32,7 +35,7 @@
 
 - **低延迟画面**：DXGI 桌面复制采集 → NVENC 硬件编码 → UDP → Media Foundation 硬件解码 → D3D11 渲染。码率按线路自动调整。
 - **多屏**：对方每块屏一个标签，可以拖成单独的窗口；能给对方新加一块虚拟屏（Parsec VDD 驱动，自动下载安装）。
-- **游戏模式**：识别全屏游戏，改用相对鼠标，光标锁在画面里。
+- **游戏模式**：对方电脑上的程序锁住或全屏隐藏光标时（一般是游戏），自动改用相对鼠标，光标锁在画面里；也可以按 Ctrl+Alt+G 手动切换。
 - **声音**：对方电脑的声音无损传过来；可以让对方电脑静音、你这边照样听。
 - **剪贴板和文件**：文字、图片、文件双向复制粘贴；把文件拖进远程窗口，或从远程窗口直接拖到本机文件夹，落点就是松手的位置。
 - **隐私屏**：控制时让对方的屏幕变黑。
@@ -45,9 +48,10 @@
 
 到 [Releases](https://github.com/Gz-Henxi/BlinkDesk/releases/latest) 下载 `BlinkDesk-<版本>-win64-….zip`，解压到本机硬盘，双击 `RemoteControl.exe`。
 
-- 两台电脑都要装：一台点「让别人控制我」，一台点「控制别的电脑」，填设备码和密码就能连。详细步骤和常见问题见 **[使用说明](docs/使用说明.md)**。
+- 两台电脑都要装：被控的那台点「让别人控制我」→「开始被控」；另一台点「控制别的电脑」，填被控那台显示的 9 位设备码和密码就能连。详细步骤和常见问题见 **[使用说明](docs/使用说明.md)**。
 - 系统要求：Windows 10 / 11（64 位）。
 - **被控端没有 NVIDIA 显卡时**（AMD、Intel 核显）：要自己放一个 OpenH264 的 DLL（Cisco 的许可不允许随程序打包，见[已知问题](#已知问题)）。按 [OpenH264 发布页](https://github.com/cisco/openh264/releases) 里给的 Cisco 下载地址下载 `openh264-2.4.1-win64.dll.bz2`，用 7-Zip 解压，把 `openh264-2.4.1-win64.dll` 放到 `RemoteControl.exe` 旁边。控制端不需要。
+- 程序没有数字签名，Windows 可能弹「Windows 已保护你的电脑」：点「更多信息」→「仍要运行」。
 
 ## 从源码编译
 
@@ -79,6 +83,7 @@ OpenH264 的 DLL 不在仓库里，没有它也能编译。要测试没有 NVIDI
 
 - 能不能连只看连接密码，不按对方的网络地址拦（和 RustDesk 的做法一样）。同一个地址 1 分钟内输错 5 次锁 1 分钟，所有地址合计输错 30 次全部暂停 1 分钟。
 - 被控电脑如果直接有公网 IP 或做了端口映射（UDP 47800 起），外网的人可以来试密码。不想这样：在 `%ProgramData%\RemoteControl\host.ini` 里加 `[security]` 下的 `only_local=1`，只接受局域网和本机网卡网段里的地址。
+- 按设备码查找电脑（局域网里的查找）不加密，同一个网络里的设备能看到设备码和电脑名；密码握手之后的所有内容都加密。
 - 发现安全问题请看 [SECURITY.md](SECURITY.md)，不要公开提 Issue。
 
 ## 已知问题

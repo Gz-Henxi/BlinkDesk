@@ -1,4 +1,4 @@
-// 远程控制（图形界面）：用户要求「打包成软件，不要命令行」。
+// BlinkDesk 图形界面：启动被控端 / 控制端，用的人不用碰命令行。
 // 一个窗口两页：「控制别的电脑」启动 rc-client，「让别人控制我」启动 rc-host。
 // 只是外壳：串流、输入、虚拟屏都在 rc-host / rc-client 里，界面负责填参数、记住设置、托盘常驻。
 #include <winsock2.h>
@@ -11,6 +11,7 @@
 #include <winnetwk.h>
 
 #include <dwmapi.h>
+#include <dxgi.h>
 #include <uxtheme.h>
 
 #include <aclapi.h>
@@ -173,7 +174,7 @@ std::wstring CopyToLocalApp(const std::wstring& dir) {
 }
 
 // 已经开着一个旧版本（常见：开机自动启动后托盘里那个）时，双击新版本只会把旧窗口叫出来，
-// 用的一直是旧版本——用户「我说的你都改了吗？感觉没改」。现在先让旧的退出，再开新的
+// 用的一直是旧版本。所以先让旧的退出，再开新的
 void ReplaceOlderInstance() {
   HWND w = FindWindowW(L"RemoteControlApp", nullptr);
   if (!w) return;
@@ -592,12 +593,8 @@ void UpdateHostStatus() {
     CloseHandle(g_host_proc);
     g_host_proc = nullptr;
     if (early) {
-      wchar_t pc[MAX_COMPUTERNAME_LENGTH + 1];
-      DWORD pcn = MAX_COMPUTERNAME_LENGTH + 1;
-      GetComputerNameW(pc, &pcn);
       std::wstring why = code == 2 ? L"端口被占用，可能还开着一个旧的被控端，先关掉它。"
                                    : std::format(L"被控端意外退出，错误代码 {}。", code);
-      (void)pc;
       rc::ui::Dialog(g_wnd, rc::ui::Tone::Warn, L"被控没能开启", why);
     }
   }
@@ -1117,7 +1114,7 @@ void OnConnect() {
     SetFocus(Item(kPassword));
     return;
   }
-  // 内部版本 36（用户）：去掉「屏幕数量」「全屏打开」「同步剪贴板」三个选项：对方几块屏就开几块、窗口打开、剪贴板一直同步
+  // 没有「屏幕数量」「全屏打开」「同步剪贴板」选项：对方几块屏就开几块、窗口打开、剪贴板一直同步
   f->screens_sel = 0;
   f->fullscreen = false;
   f->remember = Checked(kRememberPw);
@@ -1214,13 +1211,18 @@ bool AutoStartEnabled() {
   return on;
 }
 
-// 程序文件夹里的被控端和服务那份是不是一样（大小 + 修改时间）
-bool ServiceBinCurrent() {
+constexpr wchar_t kOpenH264Dll[] = L"openh264-2.4.1-win64.dll";
+
+// 程序文件夹里的文件和服务那份是不是一样（大小 + 修改时间）。src 不存在算一样（没有要拷的）
+bool SameFile(const std::wstring& name) {
   WIN32_FILE_ATTRIBUTE_DATA a{}, b{};
-  if (!GetFileAttributesExW((ExeDir() + L"\\rc-host.exe").c_str(), GetFileExInfoStandard, &a)) return true;
-  if (!GetFileAttributesExW((ServiceBinDir() + L"\\rc-host.exe").c_str(), GetFileExInfoStandard, &b)) return false;
+  if (!GetFileAttributesExW((ExeDir() + L"\\" + name).c_str(), GetFileExInfoStandard, &a)) return true;
+  if (!GetFileAttributesExW((ServiceBinDir() + L"\\" + name).c_str(), GetFileExInfoStandard, &b)) return false;
   return a.nFileSizeLow == b.nFileSizeLow && CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) == 0;
 }
+
+// 服务那份是最新的：被控端一样；用户后来才放进程序文件夹的 OpenH264 也要带过去
+bool ServiceBinCurrent() { return SameFile(L"rc-host.exe") && SameFile(kOpenH264Dll); }
 
 bool CopyToServiceBin() {
   const std::wstring dst = ServiceBinDir();
@@ -1240,9 +1242,11 @@ bool CopyToServiceBin() {
     LocalFree(sd);
   }
   if (!acl_ok) return false;
-  bool ok = true;
-  for (const wchar_t* f : {L"rc-host.exe", L"openh264-2.4.1-win64.dll"})
-    ok = CopyFileW((ExeDir() + L"\\" + f).c_str(), (dst + L"\\" + f).c_str(), FALSE) && ok;
+  bool ok = CopyFileW((ExeDir() + L"\\rc-host.exe").c_str(), (dst + L"\\rc-host.exe").c_str(), FALSE) != 0;
+  // OpenH264 可以没有（公开发布包不带，Cisco 的许可要求用户自己下载）：有 NVIDIA 显卡时用不到。有就带过去，没有不算失败
+  const std::wstring h264 = ExeDir() + L"\\" + kOpenH264Dll;
+  if (GetFileAttributesW(h264.c_str()) != INVALID_FILE_ATTRIBUTES)
+    ok = CopyFileW(h264.c_str(), (dst + L"\\" + kOpenH264Dll).c_str(), FALSE) && ok;
   // 没网时用户手动放的虚拟屏驱动安装包：被控端从这里运行，也要带过去
   const std::wstring vdd = ExeDir() + L"\\drivers\\parsec-vdd-0.41.0.0.exe";
   if (GetFileAttributesW(vdd.c_str()) != INVALID_FILE_ATTRIBUTES) {
@@ -1253,7 +1257,7 @@ bool CopyToServiceBin() {
 }
 
 // ---- 开始 / 停止被控----
-// 用户：「以管理员身份运行」不要单独设置，默认就是。被控端一律用系统服务方式（SYSTEM 身份，VMware、任务管理器都能点）：
+// 没有单独的「以管理员身份运行」设置。被控端一律用系统服务方式（SYSTEM 身份，VMware、任务管理器都能点）：
 // 第一次（或换了新版本）要管理员装一次服务（Windows 弹窗确认）；装好后服务开放给登录用户启动 / 停止，普通权限也直接用它
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunName[] = L"RemoteControl";
@@ -1379,6 +1383,31 @@ void OnAutoStartToggle() {
   UpdateHostStatus();
 }
 
+// 有没有 NVIDIA 显卡（被控端靠它的 NVENC 编码；没有就要 OpenH264）
+bool HasNvidiaGpu() {
+  IDXGIFactory1* f = nullptr;
+  if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&f)))) return false;
+  bool nv = false;
+  IDXGIAdapter1* a = nullptr;
+  for (UINT i = 0; !nv && f->EnumAdapters1(i, &a) != DXGI_ERROR_NOT_FOUND; ++i) {
+    DXGI_ADAPTER_DESC1 d{};
+    if (SUCCEEDED(a->GetDesc1(&d))) nv = d.VendorId == 0x10DE;
+    a->Release();
+  }
+  f->Release();
+  return nv;
+}
+
+// 开始被控后：没有 NVIDIA 显卡、又没放 OpenH264 时，被控端编不了码，对方只会看到提示。这里先告诉这台电脑前的人（每次运行只说一次）
+void WarnIfNoEncoder() {
+  static bool shown = false;
+  if (shown || HasNvidiaGpu()) return;
+  if (GetFileAttributesW((ExeDir() + L"\\" + kOpenH264Dll).c_str()) != INVALID_FILE_ATTRIBUTES) return;
+  shown = true;
+  rc::ui::Dialog(g_wnd, rc::ui::Tone::Warn, L"这台电脑出不了画面",
+                 L"没有 NVIDIA 显卡时，要把 openh264-2.4.1-win64.dll 放进 BlinkDesk 文件夹（下载方法见使用说明），再重新开始被控。");
+}
+
 void OnStartStopHost() {
   if (g_service_mode && HostRunning()) {
     StopHostService();
@@ -1407,6 +1436,7 @@ void OnStartStopHost() {
     if (err.empty()) {
       g_service_mode = true;
       UpdateHostStatus();
+      WarnIfNoEncoder();
       return;
     }
     rc::ui::Dialog(g_wnd, rc::ui::Tone::Warn, L"后台服务没装上", err + L"\n先用普通方式被控，虚拟机里可能点不了。");
@@ -1414,6 +1444,7 @@ void OnStartStopHost() {
     if (ServiceUsable() && StartInstalledService()) {
       g_service_mode = true;
       UpdateHostStatus();
+      WarnIfNoEncoder();
       return;
     }
     // 第一次用、或换了新版本：管理员装一次服务。Windows 会弹窗确认，点「是 / Yes」；以后就不用了
@@ -1428,6 +1459,7 @@ void OnStartStopHost() {
     g_host_started_ms = GetTickCount64();
   }
   UpdateHostStatus();
+  if (g_host_proc) WarnIfNoEncoder();
 }
 
 void AddTray() {
@@ -2033,7 +2065,7 @@ void ShowHistoryWindow() {
 }
 
 // ---- 修改连接密码----
-// 用户：每次密码都在变，不方便，要能自己定。密码存 %ProgramData%\RemoteControl\host.ini，
+// 连接密码固定不变（不是每次启动都换），可以自己改。密码存 %ProgramData%\RemoteControl\host.ini，
 // 被控端每次校验都重读，改完马上生效（已经连着的人不受影响）
 HWND g_pw_wnd = nullptr;
 
@@ -2051,7 +2083,7 @@ bool ValidPassword(const std::wstring& pw, std::wstring* why) {
       return false;
     }
   }
-  if (!digit || !letter) {  // 内部版本 36（用户）：至少 6 位，字母和数字都要有
+  if (!digit || !letter) {  // 至少 6 位，字母和数字都要有
     *why = L"密码里要同时有字母和数字，比如 abc123。";
     return false;
   }
@@ -2174,7 +2206,7 @@ void ShowPasswordDialog() {
 }
 
 // ---- 快捷键页----
-// 用户：要有个地方看快捷键，最好能自己改。点某一行的按键框 → 装一个临时的低级键盘钩子，
+// 快捷键页：列出全部快捷键，可以自己改。点某一行的按键框 → 装一个临时的低级键盘钩子，
 // 录下一次「修饰键 + 普通键」（这一下不交给别的程序），Esc 取消。存进 settings.ini [hotkeys]，控制端连接时读
 HHOOK g_rec_hook = nullptr;
 bool g_rec_win = false;  // 录的时候 Win 键自己记（Win 的按下 / 松开都吞掉，免得弹开始菜单）
@@ -2289,7 +2321,7 @@ void BuildUi() {
   Ctl(L"BUTTON", L"控制别的电脑", od, 0, 84, kNavW, 42, kTabClient, nullptr);
   Ctl(L"BUTTON", L"让别人控制我", od, 0, 130, kNavW, 42, kTabHost, nullptr);
   Ctl(L"BUTTON", L"快捷键", od, 0, 176, kNavW, 42, kTabKeys, nullptr);
-  // 去掉左下角「打开日志文件夹」（用户：正式用用不到）。日志还在程序文件夹的 logs-机器名 里
+  // 去掉左下角「打开日志文件夹」（平时用不到）。日志还在程序文件夹的 logs-机器名 里
 
   // ---- 控制页 ----
   auto* c = &g_client_ctrls;
@@ -2303,7 +2335,7 @@ void BuildUi() {
   HWND pw = Ctl(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 210, 185, 160, 20, kPassword, c, g_font_big);
   DarkControl(pw, L"DarkMode_CFD");
   Ctl(L"BUTTON", L"记住密码", od, 396, 180, 200, 30, kRememberPw, c);
-  // 内部版本 36（用户）：「屏幕数量」「全屏打开」「同步剪贴板」去掉了——对方几块屏就开几块、窗口打开、剪贴板一直同步
+  // 没有「屏幕数量」「全屏打开」「同步剪贴板」选项——对方几块屏就开几块、窗口打开、剪贴板一直同步
   for (int i = 0; i < 4; ++i)
     Ctl(L"BUTTON", L"", od, 200 + (i % 2) * 230, 262 + (i / 2) * 46, 220, 38, kRecent0 + i, nullptr);  // 不进控制页组：显示 / 隐藏只由 UpdateRecentCards 管
   Ctl(L"BUTTON", L"全部连接记录 ›", od, 520, 237, 130, 22, kAllHistory, c);
@@ -2320,7 +2352,7 @@ void BuildUi() {
   auto* h = &g_host_ctrls;
   Ctl(L"BUTTON", L"修改", od, 476, 154, 74, 26, kRefreshPw, h);
   Ctl(L"BUTTON", L"复制", od, 558, 154, 76, 26, kCopyAddr, h);
-  // 内部版本 36（用户）：「以管理员身份运行」「加虚拟屏」两个开关去掉（管理员默认就是，虚拟屏用控制端的「+」）；
+  // 没有「以管理员身份运行」「加虚拟屏」开关（管理员默认就是，虚拟屏用控制端的「+」）；
   // 只留一个「开机自动启动」= 开机不用登录就能被连 + 登录后本程序在托盘待命（自己也能马上用）
   Ctl(L"BUTTON", L"开机自动启动", od, 200, 226, 450, 28, kAutoStart, h);
   Ctl(L"BUTTON", L"开始被控", od, 200, 280, 180, 42, kStartHost, h);

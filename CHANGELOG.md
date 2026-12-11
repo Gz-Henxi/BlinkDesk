@@ -4,6 +4,17 @@
 
 ## [未发布]
 
+## [1.0.1] - 2026-12-11
+
+### 修复
+- 从发布页下载的包（不带 OpenH264）点「开始被控」会提示「后台服务没装上」：装后台服务时不再要求有 OpenH264 的 DLL。
+- 被控端没有 NVIDIA 显卡、又没放 OpenH264 时，控制端以前只看到黑屏；现在控制端弹「对方电脑出不了画面」，被控那台开始被控时也会提醒。
+- 后来才放进程序文件夹的 OpenH264 DLL，会在下次开始被控时带进后台服务。
+
+### 文档
+- 新增英文 README（README.en.md），中英文可以互相切换。
+- 使用说明里的按钮和弹窗文字改成和程序一致；补充 OpenH264 下载步骤、Windows「已保护你的电脑」提示的处理。
+
 ## [1.0.0] - 2026-12-11
 
 第一个公开版本。
@@ -21,5 +32,6 @@
 - 自定义快捷键。
 - CPace 密码握手 + 逐包加密，输错锁定；可选只接受局域网（`only_local=1`）。
 
-[未发布]: https://github.com/Gz-Henxi/BlinkDesk/compare/v1.0.0...HEAD
+[未发布]: https://github.com/Gz-Henxi/BlinkDesk/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Gz-Henxi/BlinkDesk/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Gz-Henxi/BlinkDesk/releases/tag/v1.0.0

@@ -163,7 +163,7 @@ void SendSimple(wire::MsgType t, const void* body = nullptr, size_t n = 0) {
 }
 
 std::unique_ptr<ClipboardSync> g_clip;  // 只有第 1 块屏的窗口有
-// 内部版本 41（D53～D56）：文件传输。每块屏的进程都有（拖进哪个窗口就由那个窗口的连接传）；剪贴板里的文件只走第 1 块屏
+// 内部版本 41：文件传输。每块屏的进程都有（拖进哪个窗口就由那个窗口的连接传）；剪贴板里的文件只走第 1 块屏
 std::unique_ptr<FileService> g_files;
 std::unique_ptr<RemoteFilesClipboard> g_fileclip;
 std::atomic<bool> g_host_dragout{false};  // 被控端能把拖着的文件交过来
@@ -527,6 +527,10 @@ void NetLoop() {
               fail_exit(L"对方只让局域网里的电脑连", L"对方设置了只接受局域网和组网工具里的连接。换到同一个网络，或请对方关掉这个设置。");
               break;
             }
+            if (code == wire::ErrorCode::EncoderFailed) {  // 对方没有 NVIDIA 显卡，也没放 OpenH264
+              fail_exit(L"对方电脑出不了画面", L"对方电脑没有 NVIDIA 显卡，要在它的 BlinkDesk 文件夹里放 openh264-2.4.1-win64.dll（下载方法见使用说明）。");
+              break;
+            }
             log::Error("被控端拒绝连接，错误码 {}{}", static_cast<int>(code),
                        code == wire::ErrorCode::Busy ? "（已有其他控制端在连）" : "");
             SetTitle(std::format(L"BlinkDesk - 被控端拒绝，错误代码 {}", static_cast<int>(code)));
@@ -793,7 +797,7 @@ void NetLoop() {
                       fp.bytes_per_s, last_id, last_done, fp.finished ? " 完成" : fp.failed ? " 失败" : "");
           if (fp.show) last_id = fp.list_id, last_done = fp.done;
         }
-        {  // 新的一次传输 → 侧边栏先展开（用户要求传文件时默认显示，可以手动收起）
+        {  // 新的一次传输 → 侧边栏先展开（传文件时默认显示，可以手动收起）
           static uint32_t opened_for = 0;
           if (fp.show && fp.list_id != opened_for) {
             opened_for = fp.list_id;
@@ -908,7 +912,7 @@ void RenderLoop() {
   while (!g_quit) {
     // 先等交换链空出位置，再去拿帧：这样拿到的永远是最新的帧，解完立刻上屏。
     // 内部版本 23 之前是「先拿帧、解码、再等交换链」，等的那段（最多一个刷新周期，59 Hz 屏约 17 ms）里新到的帧
-    // 只能排到下一轮，画面平白晚一帧（用户：玩游戏、打字都能感到延迟）
+    // 只能排到下一轮，画面平白晚一帧（玩游戏、打字都能感到）
     if (!ready) ready = renderer.WaitReady(100);
     std::deque<VideoReceiver::Frame> batch;
     {
@@ -1131,7 +1135,7 @@ int wmain(int argc, wchar_t** argv) {
     g_clip = std::make_unique<ClipboardSync>(
         [](wire::MsgType t, const std::vector<uint8_t>& b) { SendSimple(t, b.data(), b.size()); }, "控制端");
 
-  // 内部版本 41（D53～D56）：文件传输
+  // 内部版本 41：文件传输
   g_files = std::make_unique<FileService>(
       [](wire::MsgType t, const std::vector<uint8_t>& b) { SendSimple(t, b.data(), b.size()); }, "控制端");
   g_files->on_peer_result = [](uint32_t, bool ok, wire::FileFail why, uint64_t, uint32_t) {

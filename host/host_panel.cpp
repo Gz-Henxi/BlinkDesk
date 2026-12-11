@@ -106,7 +106,7 @@ BOOL CALLBACK AddMonitor(HMONITOR, HDC, LPRECT r, LPARAM lp) {
   return TRUE;
 }
 
-// 重新置顶。隐私屏开着时侧边栏藏起来（用户：开了隐私屏还能看到侧边栏，对方就能点「断开」），
+// 重新置顶。隐私屏开着时侧边栏藏起来（开着隐私屏还露着侧边栏的话，对方电脑前的人就能点「断开」），
 // 只把黑窗口顶到最上面；没开时才顶侧边栏
 void RaiseAll(HWND panel) {
   for (HWND b : g_black) SetWindowPos(b, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
