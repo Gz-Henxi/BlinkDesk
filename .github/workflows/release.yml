@@ -1,0 +1,43 @@
+# 推送 v 开头的标签（比如 v1.0.0）时：编译、测试、打包（不带 OpenH264），建 Release 并上传 zip。
+# 说明从 CHANGELOG.md 里对应版本的那一节取。
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译
+        shell: cmd
+        run: scripts\build.cmd release
+
+      - name: 单元测试
+        shell: cmd
+        run: build\release\bin\rc-tests.exe
+
+      - name: 打包
+        shell: pwsh
+        run: ./scripts/package.ps1 -NoOpenH264
+
+      - name: 发布
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v')
+          $log = Get-Content -Raw -Encoding UTF8 CHANGELOG.md
+          $m = [regex]::Match($log, "(?ms)^## \[$([regex]::Escape($ver))\][^\n]*\n(.*?)(?=^## \[|^\[)")
+          $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "BlinkDesk $ver" }
+          $notes += "`n`n---`n被控端没有 NVIDIA 显卡时，要自己放 OpenH264 的 DLL，见 README「下载」。"
+          Set-Content -Encoding UTF8 notes.md $notes
+          $zip = Get-ChildItem dist\*.zip | Select-Object -First 1
+          gh release create $tag $zip.FullName --title "BlinkDesk $ver" --notes-file notes.md

@@ -1,0 +1,57 @@
+name: 问题报告
+description: 连不上、画面 / 声音 / 键鼠 / 文件传输出错、程序崩溃等
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        谢谢反馈！**安全问题请不要在这里提**，见 SECURITY.md。
+        贴日志前请先看一下，日志里有电脑名和网络地址，需要的话打码。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: BlinkDesk 左上角名字下面那行，比如「版本 1.0.0」
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: 两台电脑的 Windows 版本
+      placeholder: 控制端 Windows 11 23H2，被控端 Windows 10 22H2
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: 怎么连的
+      options:
+        - 同一个局域网
+        - Tailscale
+        - ZeroTier
+        - EasyTier
+        - Radmin VPN
+        - 蒲公英
+        - 其他组网工具（下面写一下）
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: 被控端显卡
+      placeholder: NVIDIA RTX 4060 / AMD / Intel 核显
+  - type: textarea
+    id: steps
+    attributes:
+      label: 发生了什么、怎么复现
+      placeholder: |
+        1. 在控制端填设备码和密码，点「连接」
+        2. ……
+        3. 看到 ……（弹窗原文、截图）
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 托盘图标右键 →「打开日志文件夹」，把出问题那段时间的文件拖进来（被控端开机自动启动时还有 %ProgramData%\RemoteControl 里的日志）

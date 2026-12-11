@@ -1,0 +1,21 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译
+        shell: cmd
+        run: scripts\build.cmd release
+
+      - name: 单元测试
+        shell: cmd
+        run: build\release\bin\rc-tests.exe

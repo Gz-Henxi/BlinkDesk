@@ -1,0 +1,19 @@
+name: 功能建议
+description: 想要的新功能或改进
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+      placeholder: 比如：我想在手机上控制电脑
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 希望怎么做
+  - type: textarea
+    id: other
+    attributes:
+      label: 别的软件是怎么做的（可选）

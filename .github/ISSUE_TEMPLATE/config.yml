@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 安全问题（私密报告）
+    url: https://github.com/Gz-Henxi/BlinkDesk/security/advisories/new
+    about: 安全漏洞请走这里，不要公开提 Issue
+  - name: 使用说明和常见问题
+    url: https://github.com/Gz-Henxi/BlinkDesk/blob/main/docs/使用说明.md
+    about: 连不上、找不到设备码等，先看这里

@@ -1,0 +1,9 @@
+build/
+out/
+dist/
+logs/
+logs-*/
+*.log
+*.user
+.vs/
+third_party/openh264/bin/
